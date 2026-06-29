@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>คู่มือตั้งต้น Claude Code + ส่งต่อ context ข้าม session</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#EDE8DE;
+    --paper:#FBFAF6;
+    --ink:#211E19;
+    --ink-soft:#5C564C;
+    --ink-faint:#8A8276;
+    --line:#DBD4C6;
+    --line-soft:#E7E1D5;
+    --coral:#BF5E3B;
+    --coral-tint:#F6E5DC;
+    --teal:#2C6B5C;
+    --teal-tint:#DCEBE5;
+    --espresso:#252019;
+    --espresso-2:#2F2920;
+    --code-bg:#201B15;
+    --code-text:#EAE2D4;
+    --code-dim:#9A8F7C;
+    --gold:#A9802F;
+    --maxw:880px;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"IBM Plex Sans Thai",system-ui,sans-serif;
+    font-size:16.5px;
+    line-height:1.72;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 24px}
+  .mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+
+  /* ---------- top nav ---------- */
+  nav.bar{
+    position:sticky;top:0;z-index:50;
+    background:rgba(237,232,222,.86);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+  }
+  nav.bar .wrap{display:flex;align-items:center;gap:18px;height:56px;overflow-x:auto}
+  nav.bar .brand{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:13.5px;letter-spacing:.02em;white-space:nowrap;color:var(--ink)}
+  nav.bar .brand b{color:var(--coral)}
+  nav.bar .links{display:flex;gap:4px;margin-left:auto}
+  nav.bar a{
+    font-family:"IBM Plex Mono",monospace;font-size:12.5px;
+    color:var(--ink-soft);text-decoration:none;white-space:nowrap;
+    padding:6px 10px;border-radius:8px;transition:background .15s,color .15s;
+  }
+  nav.bar a:hover{background:var(--paper);color:var(--ink)}
+  nav.bar a:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
+
+  /* ---------- hero ---------- */
+  .hero{background:var(--espresso);color:#EFE9DD;padding:64px 0 56px;border-bottom:3px solid var(--coral)}
+  .hero .eyebrow{
+    font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.18em;
+    text-transform:uppercase;color:#C99A82;margin:0 0 18px;
+    display:flex;align-items:center;gap:10px;
+    animation:rise .6s ease both;
+  }
+  .hero .eyebrow::before{content:"";width:26px;height:1px;background:var(--coral)}
+  .hero h1{
+    font-size:clamp(28px,5.4vw,46px);line-height:1.12;font-weight:700;
+    margin:0 0 18px;letter-spacing:-.01em;color:#FBF7EF;
+    animation:rise .6s .05s ease both;
+  }
+  .hero h1 .hl{color:var(--coral)}
+  .hero .lead{
+    font-size:clamp(15px,2.2vw,18px);color:#C9C1B2;max-width:62ch;margin:0 0 36px;
+    animation:rise .6s .1s ease both;
+  }
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.hero .eyebrow,.hero h1,.hero .lead{animation:none}}
+
+  /* signature: session handoff */
+  .handoff{
+    display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;
+    background:var(--espresso-2);border:1px solid #3a3329;border-radius:var(--radius);
+    padding:20px 18px;animation:rise .6s .16s ease both;
+  }
+  .handoff .node{padding:4px 2px}
+  .handoff .tag{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8d8473;margin-bottom:6px}
+  .handoff .title{font-weight:600;color:#F0EADC;font-size:15px;line-height:1.4}
+  .handoff .sub{font-size:12.5px;color:#9b9281;line-height:1.4;margin-top:2px}
+  .handoff .mem{
+    text-align:center;border-left:1px dashed #4a4234;border-right:1px dashed #4a4234;
+    padding:6px 16px;min-width:150px;position:relative;
+  }
+  .handoff .mem .badge{
+    font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--bg);
+    background:var(--teal);border-radius:999px;padding:3px 11px;display:inline-block;margin-bottom:8px;letter-spacing:.04em;
+  }
+  .handoff .mem .files{font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:#cdbf9c;line-height:1.7}
+  .handoff .arrow{font-family:"IBM Plex Mono",monospace;color:var(--coral);font-size:13px;text-align:center;margin-top:6px}
+  .handoff .flow{position:absolute;left:0;right:0;bottom:-2px;height:2px;background:linear-gradient(90deg,transparent,var(--teal),transparent);opacity:.6;animation:slide 3.2s linear infinite}
+  @keyframes slide{0%{transform:translateX(-30%)}100%{transform:translateX(30%)}}
+  @media (prefers-reduced-motion:reduce){.handoff .flow{animation:none}}
+  @media(max-width:620px){
+    .handoff{grid-template-columns:1fr;gap:10px;text-align:center}
+    .handoff .mem{border:none;border-top:1px dashed #4a4234;border-bottom:1px dashed #4a4234;padding:12px 0}
+  }
+
+  /* ---------- sections ---------- */
+  main{padding:14px 0 40px}
+  section{padding:48px 0;border-bottom:1px solid var(--line-soft)}
+  section:last-of-type{border-bottom:none}
+  .phase-head{display:flex;align-items:flex-start;gap:18px;margin-bottom:8px}
+  .phase-num{
+    font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:14px;
+    color:var(--coral);border:1.5px solid var(--coral);border-radius:10px;
+    min-width:42px;height:42px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:4px;
+  }
+  .phase-head h2{font-size:clamp(21px,3.4vw,28px);line-height:1.25;margin:0;font-weight:700;letter-spacing:-.01em}
+  .phase-head .kicker{font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);display:block;margin-bottom:4px}
+  section > .wrap > p{color:var(--ink-soft);max-width:68ch}
+  h3{font-size:17px;font-weight:600;margin:30px 0 10px;letter-spacing:-.005em}
+  h3 .mono{font-size:14px;color:var(--coral)}
+  p{margin:0 0 14px}
+  a.inline{color:var(--coral);text-decoration:none;border-bottom:1px solid var(--coral-tint);transition:border-color .15s}
+  a.inline:hover{border-color:var(--coral)}
+  strong{font-weight:600}
+  code.kbd{font-family:"IBM Plex Mono",monospace;font-size:.86em;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--ink)}
+
+  /* ---------- code blocks ---------- */
+  .code{position:relative;background:var(--code-bg);border-radius:var(--radius);margin:16px 0;overflow:hidden;border:1px solid #322a20}
+  .code .hd{display:flex;align-items:center;justify-content:space-between;padding:9px 14px;background:#1a1611;border-bottom:1px solid #2c241b}
+  .code .hd .lbl{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--code-dim)}
+  .code pre{margin:0;padding:16px 18px;overflow-x:auto}
+  .code code{font-family:"IBM Plex Mono",monospace;font-size:13.5px;line-height:1.85;color:var(--code-text);white-space:pre}
+  .code .cmt{color:#7f9b6f}
+  .code .pr{color:#c98a5e}
+  .copy{
+    font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--code-dim);
+    background:transparent;border:1px solid #3a3024;border-radius:7px;padding:4px 10px;cursor:pointer;transition:all .15s;
+  }
+  .copy:hover{color:var(--code-text);border-color:#5a4a36}
+  .copy:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
+  .copy.ok{color:#9ec98a;border-color:#3f5a35}
+
+  /* OS tabs */
+  .tabs{display:flex;gap:6px;padding:9px 14px 0;background:#1a1611;border-bottom:1px solid #2c241b;flex-wrap:wrap}
+  .tabs button{
+    font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--code-dim);
+    background:transparent;border:none;border-bottom:2px solid transparent;padding:6px 10px 8px;cursor:pointer;transition:color .15s,border-color .15s;
+  }
+  .tabs button[aria-selected="true"]{color:var(--code-text);border-color:var(--coral)}
+  .tabs button:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
+  .panel[hidden]{display:none}
+
+  /* ---------- callouts ---------- */
+  .note{border-radius:12px;padding:16px 18px;margin:18px 0;font-size:15px;line-height:1.65;border:1px solid}
+  .note .h{font-weight:600;display:flex;align-items:center;gap:8px;margin-bottom:4px}
+  .note p:last-child{margin:0}
+  .note.warn{background:var(--coral-tint);border-color:#e6c4b4;color:#6b3320}
+  .note.warn .h{color:var(--coral)}
+  .note.tip{background:var(--teal-tint);border-color:#bcd8cd;color:#234c41}
+  .note.tip .h{color:var(--teal)}
+  .note.plain{background:var(--paper);border-color:var(--line);color:var(--ink-soft)}
+
+  /* ---------- principle cards ---------- */
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+  @media(max-width:600px){.cards{grid-template-columns:1fr}}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px 17px}
+  .card .n{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--coral);font-weight:600}
+  .card h4{margin:6px 0 6px;font-size:16px;font-weight:600}
+  .card p{font-size:13.8px;color:var(--ink-soft);margin:0;line-height:1.6}
+
+  /* ---------- tables ---------- */
+  .tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px;background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .tbl th,.tbl td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+  .tbl th{background:#F1ECE1;font-weight:600;font-size:12.5px;letter-spacing:.02em;color:var(--ink)}
+  .tbl tr:last-child td{border-bottom:none}
+  .tbl td .mono,.tbl th .mono{font-size:12.8px;color:var(--coral)}
+  .tbl td.mono{font-family:"IBM Plex Mono",monospace;font-size:12.8px;color:var(--ink)}
+  .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+  /* ---------- checklist ---------- */
+  .check{list-style:none;padding:0;margin:18px 0;counter-reset:c}
+  .check li{
+    position:relative;padding:14px 16px 14px 56px;margin-bottom:10px;
+    background:var(--paper);border:1px solid var(--line);border-radius:12px;counter-increment:c;
+  }
+  .check li::before{
+    content:counter(c);position:absolute;left:14px;top:14px;
+    width:28px;height:28px;border-radius:8px;background:var(--teal);color:#fff;
+    font-family:"IBM Plex Mono",monospace;font-size:13px;font-weight:600;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .check li b{display:block;margin-bottom:2px}
+  .check li span{font-size:14px;color:var(--ink-soft);line-height:1.6}
+
+  /* ---------- footer ---------- */
+  footer{background:var(--espresso);color:#C9C1B2;padding:40px 0 48px;font-size:14px;line-height:1.7}
+  footer h3{color:#EFE9DD;font-size:15px;margin:0 0 12px}
+  footer a{color:#D79C82;text-decoration:none;border-bottom:1px solid #4a3d33}
+  footer a:hover{border-color:#D79C82}
+  footer ul{margin:0;padding-left:18px}
+  footer li{margin-bottom:5px}
+  footer .meta{margin-top:22px;padding-top:16px;border-top:1px solid #3a3329;font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:#8d8473;letter-spacing:.02em}
+</style>
+</head>
+<body>
+
+<nav class="bar">
+  <div class="wrap">
+    <span class="brand">claude<b>·</b>code · setup</span>
+    <div class="links">
+      <a href="#p1">1·ติดตั้ง</a>
+      <a href="#p2">2·สกิล</a>
+      <a href="#p3">3·init</a>
+      <a href="#p4">4·จำข้าม session</a>
+      <a href="#p5">5·เสริม</a>
+      <a href="#ref">อ้างอิงด่วน</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">คู่มืออ้างอิง · เวอร์ชันคำสั่งล่าสุด</p>
+    <h1>ตั้งต้น Claude Code<br>แล้ว<span class="hl">ส่งต่อ context</span> ข้าม session</h1>
+    <p class="lead">ตั้งแต่ติดตั้ง → ใส่สกิล Karpathy → <span class="mono">/init</span> โปรเจกต์ → ไปจนถึงวิธีให้ Claude "จำ" งานลง CLAUDE.md และ Auto memory ก่อนปิด session เพื่อเปิด session ใหม่แล้วทำต่อได้ทันที</p>
+
+    <div class="handoff" aria-label="แผนภาพการส่งต่อ context ข้าม session">
+      <div class="node">
+        <div class="tag">Session A</div>
+        <div class="title">ทำงาน + แก้โค้ด</div>
+        <div class="sub">สั่งให้สรุปงาน/สิ่งที่ค้างก่อนปิด</div>
+      </div>
+      <div class="mem">
+        <span class="badge">memory</span>
+        <div class="files">CLAUDE.md<br>MEMORY.md<br>.claude/</div>
+        <div class="flow"></div>
+      </div>
+      <div class="node">
+        <div class="tag">Session B</div>
+        <div class="title">เปิด <span class="mono">claude</span> ใหม่</div>
+        <div class="sub">โหลด context อัตโนมัติ ทำต่อได้เลย</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- ============ PHASE 1 ============ -->
+<section id="p1">
+  <div class="wrap">
+    <div class="phase-head">
+      <div class="phase-num">01</div>
+      <div>
+        <span class="kicker">Install &amp; Login</span>
+        <h2>ติดตั้งและเริ่มใช้ Claude Code</h2>
+      </div>
+    </div>
+    <p>Claude Code คือเครื่องมือ coding แบบ agentic ที่ทำงานในเทอร์มินัล (และมี Desktop app แบบ GUI ด้วย) มันอ่าน codebase แก้ไฟล์ รันคำสั่ง และทำงานหลายขั้นตอนได้เอง</p>
+
+    <div class="note warn">
+      <div class="h">⚠ ต้องมีแพ็กเกจแบบเสียเงิน</div>
+      <p>ต้องเป็นบัญชี <strong>Pro, Max, Team, Enterprise หรือ Console (API)</strong> — แพ็กเกจ Claude.ai แบบฟรี <strong>ใช้ Claude Code ไม่ได้</strong> ความต้องการระบบ: macOS 13+, Windows 10 (1809+), Ubuntu 20.04+/Debian 10+/Alpine 3.19+, RAM 4GB+ และต้องต่ออินเทอร์เน็ต</p>
+    </div>
+
+    <h3>วิธีติดตั้งแบบ Native <span class="mono">(แนะนำ)</span></h3>
+    <p>วิธีนี้ Anthropic แนะนำเป็นหลัก — <strong>ไม่ต้องมี Node.js</strong> และ <strong>อัปเดตเองอัตโนมัติเบื้องหลัง</strong> เลือกแท็บตามระบบของคุณ:</p>
+
+    <div class="code">
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-tab="t1a">macOS / Linux / WSL</button>
+        <button role="tab" aria-selected="false" data-tab="t1b">Windows PowerShell</button>
+        <button role="tab" aria-selected="false" data-tab="t1c">Windows CMD</button>
+      </div>
+      <div class="panel" id="t1a">
+        <div class="hd"><span class="lbl">bash</span><button class="copy">คัดลอก</button></div>
+        <pre><code>curl -fsSL https://claude.ai/install.sh | bash</code></pre>
+      </div>
+      <div class="panel" id="t1b" hidden>
+        <div class="hd"><span class="lbl">powershell</span><button class="copy">คัดลอก</button></div>
+        <pre><code>irm https://claude.ai/install.ps1 | iex</code></pre>
+      </div>
+      <div class="panel" id="t1c" hidden>
+        <div class="hd"><span class="lbl">cmd</span><button class="copy">คัดลอก</button></div>
+        <pre><code>curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd && del install.cmd</code></pre>
+      </div>
+    </div>
+
+    <p class="note plain"><strong>Windows:</strong> แนะนำให้ลง <span class="kbd">Git for Windows</span> ด้วย เพื่อให้ Claude Code ใช้ Bash tool ได้ (ถ้าไม่มี จะใช้ PowerShell แทน) ส่วน WSL ไม่ต้องลง</p>
+
+    <h3>ทางเลือกอื่น</h3>
+    <div class="code">
+      <div class="hd"><span class="lbl">alternatives</span><button class="copy">คัดลอก</button></div>
+<pre><code><span class="cmt"># macOS — Homebrew</span>
+brew install --cask claude-code
+
+<span class="cmt"># Windows — WinGet</span>
+winget install Anthropic.ClaudeCode
+
+<span class="cmt"># npm (ต้องมี Node.js 18+ ; วิธีนี้ไม่ auto-update)</span>
+npm install -g @anthropic-ai/claude-code</code></pre>
+    </div>
+    <div class="note plain"><strong>หมายเหตุ:</strong> Homebrew / WinGet / npm จะ <strong>ไม่อัปเดตอัตโนมัติ</strong> ต้องอัปเดตเอง (เช่น <span class="kbd">brew upgrade claude-code</span>, <span class="kbd">winget upgrade Anthropic.ClaudeCode</span>)</p></div>
+
+    <h3>ตรวจสอบ &amp; เริ่มใช้</h3>
+    <div class="code">
+      <div class="hd"><span class="lbl">verify &amp; start</span><button class="copy">คัดลอก</button></div>
+<pre><code><span class="cmt"># เช็กว่าติดตั้งสำเร็จ</span>
+claude --version
+claude doctor          <span class="cmt"># ตรวจการติดตั้ง/คอนฟิกแบบละเอียด</span>
+
+<span class="cmt"># เข้าโฟลเดอร์โปรเจกต์แล้วเปิด Claude Code</span>
+cd path/to/your-project
+claude                 <span class="cmt"># ครั้งแรกจะให้ล็อกอินผ่านเบราว์เซอร์</span></code></pre>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PHASE 2 ============ -->
+<section id="p2">
+  <div class="wrap">
+    <div class="phase-head">
+      <div class="phase-num">02</div>
+      <div>
+        <span class="kicker">Skill · andrej-karpathy-skills</span>
+        <h2>ใส่สกิล Karpathy</h2>
+      </div>
+    </div>
+    <p>สกิลนี้คือ <strong>ไฟล์ CLAUDE.md เดียว</strong> ที่รวม 4 หลักการ ออกแบบมาลด "นิสัยเสีย" ที่ LLM มักทำตอนเขียนโค้ด (เดาเอง, over-engineer, แก้โค้ดเกินจำเป็น) กลั่นมาจากข้อสังเกตของ Andrej Karpathy</p>
+
+    <div class="cards">
+      <div class="card"><div class="n">01</div><h4>Think Before Coding</h4><p>อย่าเดา อย่าซ่อนความสับสน บอก assumption ออกมา ถ้ามีหลายแบบให้เสนอ ไม่ใช่เลือกเงียบ ๆ ไม่ชัดให้หยุดถาม</p></div>
+      <div class="card"><div class="n">02</div><h4>Simplicity First</h4><p>เขียนน้อยที่สุดที่แก้ปัญหาได้ ไม่ทำ feature เกินที่ขอ ไม่สร้าง abstraction ฟุ่มเฟือย ถ้า 200 บรรทัดเหลือ 50 ได้ ให้เขียนใหม่</p></div>
+      <div class="card"><div class="n">03</div><h4>Surgical Changes</h4><p>แตะเฉพาะที่ต้องแตะ ไม่ "ปรับปรุง" โค้ดข้างเคียง ไม่ refactor ของที่ไม่พัง เจอ dead code ให้บอก อย่าลบเอง</p></div>
+      <div class="card"><div class="n">04</div><h4>Goal-Driven Execution</h4><p>กำหนดเกณฑ์สำเร็จที่ตรวจได้ (เช่นเขียนเทสต์ก่อน) แล้วปล่อยให้ loop จนผ่าน เกณฑ์ชัดทำให้ Claude วิ่งงานเองได้</p></div>
+    </div>
+
+    <h3>วิธี A — ติดตั้งเป็น Plugin <span class="mono">(แนะนำ · ใช้ได้ทุกโปรเจกต์)</span></h3>
+    <p>พิมพ์คำสั่งนี้ <strong>ในหน้าต่าง Claude Code</strong> (ไม่ใช่เทอร์มินัลปกติ): เพิ่ม marketplace แล้วติดตั้ง plugin</p>
+    <div class="code">
+      <div class="hd"><span class="lbl">in claude code</span><button class="copy">คัดลอก</button></div>
+<pre><code><span class="cmt"># 1) เพิ่ม marketplace (repo ที่คุณระบุ: multica-ai)</span>
+/plugin marketplace add multica-ai/andrej-karpathy-skills
+
+<span class="cmt"># 2) ติดตั้ง plugin (ชื่อ plugin@marketplace)</span>
+/plugin install andrej-karpathy-skills@karpathy-skills</code></pre>
+    </div>
+    <div class="note tip">
+      <div class="h">เกร็ด</div>
+      <p><span class="mono">multica-ai/andrej-karpathy-skills</span> เป็น mirror ของต้นฉบับ <span class="mono">forrestchang/andrej-karpathy-skills</span> เนื้อหาเหมือนกันเป๊ะ และทั้งคู่ใช้ชื่อ marketplace <span class="kbd">karpathy-skills</span> + plugin <span class="kbd">andrej-karpathy-skills</span> เหมือนกัน จึงสลับ repo ในคำสั่งบรรทัดแรกได้ตามต้องการ ส่วนเอกสารทางการ (README) จะอ้างอิง <span class="mono">forrestchang</span> เป็นหลัก</p>
+    </div>
+
+    <h3>วิธี B — ใส่เป็น CLAUDE.md <span class="mono">(เฉพาะโปรเจกต์)</span></h3>
+    <p>ถ้าอยากได้แค่ในโปรเจกต์เดียว ดึงไฟล์ลงตรง ๆ ด้วย <span class="mono">curl</span> ในเทอร์มินัลปกติ:</p>
+    <div class="code">
+      <div class="hd"><span class="lbl">bash · terminal</span><button class="copy">คัดลอก</button></div>
+<pre><code><span class="cmt"># โปรเจกต์ใหม่ — สร้าง CLAUDE.md จากสกิลนี้</span>
+curl -o CLAUDE.md https://raw.githubusercontent.com/multica-ai/andrej-karpathy-skills/main/CLAUDE.md
+
+<span class="cmt"># โปรเจกต์ที่มี CLAUDE.md อยู่แล้ว — ต่อท้าย (append)</span>
+echo "" >> CLAUDE.md
+curl https://raw.githubusercontent.com/multica-ai/andrej-karpathy-skills/main/CLAUDE.md >> CLAUDE.md</code></pre>
+    </div>
+
+    <div class="note warn">
+      <div class="h">⚠ ความปลอดภัย</div>
+      <p>ไฟล์ CLAUDE.md/สกิลถูกใช้แฝงคำสั่งอันตรายได้ (เคยมีรายงานช่องโหว่ใน ecosystem นี้) ให้โหลด <strong>จาก repo ทางการเท่านั้น</strong> (<span class="mono">forrestchang</span> หรือ <span class="mono">multica-ai</span>) อย่าโหลดจาก fork/มิเรอร์อื่น และควรอ่านไฟล์ที่ได้ก่อนใช้งานจริง</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PHASE 3 ============ -->
+<section id="p3">
+  <div class="wrap">
+    <div class="phase-head">
+      <div class="phase-num">03</div>
+      <div>
+        <span class="kicker">Initialize · /init</span>
+        <h2>Init โปรเจกต์</h2>
+      </div>
+    </div>
+    <p>ขั้นนี้ทำให้ Claude "รู้จัก" โปรเจกต์ตั้งแต่เปิด session — สร้างไฟล์ CLAUDE.md ตั้งต้นจากการให้ Claude สแกน codebase เอง</p>
+
+    <div class="note tip">
+      <div class="h">ทำให้เป็น git repo ก่อน</div>
+      <p>Auto memory ผูกที่ตำแหน่ง git root ในการเก็บความจำ ถ้าโฟลเดอร์ยังไม่ใช่ git repo ให้ <span class="kbd">git init</span> ก่อน เพื่อให้ระบบความจำต่อโปรเจกต์ทำงานถูกต้อง</p>
+    </div>
+
+    <div class="code">
+      <div class="hd"><span class="lbl">in claude code</span><button class="copy">คัดลอก</button></div>
+<pre><code><span class="cmt"># สร้าง CLAUDE.md อัตโนมัติ — Claude วิเคราะห์โปรเจกต์</span>
+<span class="cmt"># แล้วใส่คำสั่ง build/test + convention ที่มันเจอให้</span>
+/init</code></pre>
+    </div>
+    <p>ถ้ามี <span class="mono">CLAUDE.md</span> อยู่แล้ว <span class="mono">/init</span> จะ <strong>เสนอจุดปรับปรุง</strong> ให้ ไม่เขียนทับ และถ้า repo มี <span class="mono">AGENTS.md</span> หรือ <span class="mono">.cursorrules</span> เดิม มันจะอ่านมารวมให้ด้วย</p>
+
+    <h3>โหมด Interactive <span class="mono">(ละเอียดขึ้น)</span></h3>
+    <p>ตั้ง env var แล้ว <span class="mono">/init</span> จะถามทีละขั้นว่าจะตั้งค่า CLAUDE.md / skills / hooks อะไรบ้าง สำรวจ codebase ด้วย subagent แล้วเสนอให้รีวิวก่อนเขียนไฟล์จริง</p>
+    <div class="code">
+      <div class="hd"><span class="lbl">bash · ก่อนเปิด claude</span><button class="copy">คัดลอก</button></div>
+<pre><code>CLAUDE_CODE_NEW_INIT=1 claude</code></pre>
+    </div>
+
+    <h3>หน้าตา CLAUDE.md ที่ดี</h3>
+    <p>เก็บเฉพาะเรื่องที่ Claude ควร "รู้ทุก session": คำสั่ง build/test, convention, โครงโปรเจกต์, กฎ "ทำ X เสมอ" — <strong>เน้นเฉพาะเจาะจง สั้น ตั้งเป้า &lt; 200 บรรทัด</strong> (ไฟล์ยาวเปลือง context และทำให้ Claude ทำตามแม่นยำน้อยลง) นี่คือโครงตัวอย่าง:</p>
+    <div class="code">
+      <div class="hd"><span class="lbl">CLAUDE.md · ตัวอย่าง</span><button class="copy">คัดลอก</button></div>
+<pre><code><span class="pr">## Stack</span>
+- ASP.NET Core MVC + .NET MAUI, SQL Server, jQuery/Bootstrap 5
+- สถาปัตยกรรม 4 ชั้น: Web Controller → API Controller → Repository → SQL Server
+- DB access: ADO.NET ดิบ (SqlConnection/SqlCommand) — ไม่ใช้ ORM
+
+<span class="pr">## Commands</span>
+- `dotnet build` — build solution
+- `dotnet test` — รัน unit tests
+- `dotnet run --project src/Web` — รัน dev server
+
+<span class="pr">## Conventions</span>
+- frontend ใช้ DataTables, Select2, SweetAlert2, i18next
+- ทุก endpoint ต้องมี input validation
+- คอมเมนต์/ข้อความ UI รองรับ i18n (อย่า hardcode)
+
+<span class="pr">## Rules</span>
+- แตะเฉพาะไฟล์ที่เกี่ยวกับงานที่สั่ง อย่า refactor ของที่ไม่พัง
+- ก่อน commit รัน `dotnet test` ให้ผ่านก่อนเสมอ</code></pre>
+    </div>
+    <div class="note plain"><strong>สำหรับโปรเจกต์ใหญ่:</strong> แยกกฎเป็นไฟล์ย่อยใน <span class="mono">.claude/rules/*.md</span> และจำกัดให้โหลดเฉพาะบางไฟล์ด้วย <span class="mono">paths:</span> frontmatter ได้ เพื่อประหยัด context</p></div>
+  </div>
+</section>
+
+<!-- ============ PHASE 4 ============ -->
+<section id="p4">
+  <div class="wrap">
+    <div class="phase-head">
+      <div class="phase-num">04</div>
+      <div>
+        <span class="kicker">Memory &amp; Handoff · หัวใจ</span>
+        <h2>จำข้าม session: CLAUDE.md / Auto memory / .claude</h2>
+      </div>
+    </div>
+    <p>ทุก session ของ Claude Code เริ่มด้วย context window เปล่า มี 2 กลไกที่พา "ความรู้" ข้าม session ไปได้ — และทั้งคู่ถูกโหลดเข้า context ตอนเปิดทุก session</p>
+
+    <div class="scroll">
+    <table class="tbl">
+      <thead><tr><th></th><th>CLAUDE.md (คุณเขียน)</th><th>Auto memory / MEMORY.md (Claude เขียนเอง)</th></tr></thead>
+      <tbody>
+        <tr><td><strong>ใครเขียน</strong></td><td>คุณ</td><td>Claude บันทึกเองระหว่างทำงาน</td></tr>
+        <tr><td><strong>เก็บอะไร</strong></td><td>คำสั่ง/กฎ/convention/สถาปัตยกรรม</td><td>สิ่งที่เรียนรู้ระหว่างทาง เช่น คำสั่ง build, จุดดีบั๊ก, preference</td></tr>
+        <tr><td><strong>โหลดเข้า</strong></td><td>ทุก session (ทั้งไฟล์)</td><td>ทุก session (เฉพาะ 200 บรรทัดแรก หรือ 25KB แรก ของ MEMORY.md)</td></tr>
+        <tr><td><strong>ขอบเขต</strong></td><td>โปรเจกต์ / ผู้ใช้ / องค์กร</td><td>ต่อ repo (เครื่องเดียว, แชร์ข้าม worktree)</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <div class="note warn">
+      <div class="h">⚠ ตัวย่อ <span class="mono">#</span> สำหรับจำแบบ inline เลิกใช้แล้ว</div>
+      <p>เมื่อก่อนพิมพ์ <span class="kbd">#</span> นำหน้าเพื่อบันทึกความจำได้ — <strong>ตอนนี้ยกเลิกแล้ว</strong> ให้ใช้ <span class="kbd">/memory</span> เปิดแก้ไฟล์โดยตรง หรือ <strong>บอก Claude ตรง ๆ</strong> เช่น "จำไว้ว่าเทสต์ต้องมี Redis ในเครื่อง" (จะลง auto memory) หรือ "เพิ่มอันนี้ลง CLAUDE.md" (จะลง CLAUDE.md)</p>
+    </div>
+
+    <h3>ตำแหน่งไฟล์ CLAUDE.md (เรียงจาก scope กว้าง → แคบ)</h3>
+    <div class="scroll">
+    <table class="tbl">
+      <thead><tr><th>ขอบเขต</th><th>ตำแหน่ง</th><th>ใช้ทำอะไร</th></tr></thead>
+      <tbody>
+        <tr><td>ผู้ใช้ (ทุกโปรเจกต์)</td><td class="mono">~/.claude/CLAUDE.md</td><td>preference ส่วนตัวที่ใช้กับทุกโปรเจกต์</td></tr>
+        <tr><td>โปรเจกต์ (แชร์ทีม)</td><td class="mono">./CLAUDE.md<br>หรือ ./.claude/CLAUDE.md</td><td>กฎของโปรเจกต์ commit เข้า git ให้ทีมได้เหมือนกัน</td></tr>
+        <tr><td>เฉพาะเครื่องคุณ</td><td class="mono">./CLAUDE.local.md</td><td>ของส่วนตัวในโปรเจกต์ — ใส่ .gitignore ไม่ commit</td></tr>
+        <tr><td>Auto memory</td><td class="mono">~/.claude/projects/&lt;project&gt;/memory/MEMORY.md</td><td>ความจำที่ Claude เขียนเอง (machine-local)</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3>Auto memory ทำงานยังไง</h3>
+    <p>เปิดใช้ <strong>เป็นค่าเริ่มต้น</strong> (ต้องเป็น Claude Code <span class="mono">v2.1.59</span> ขึ้นไป) Claude จะจดสิ่งที่คิดว่ามีประโยชน์ในอนาคตลง <span class="mono">MEMORY.md</span> เอง โดย <strong>โหลด 200 บรรทัดแรก/25KB แรกทุก session</strong> ส่วนไฟล์หัวข้อย่อย (เช่น <span class="mono">debugging.md</span>) จะโหลดตอนต้องใช้เท่านั้น เห็นคำว่า "Writing memory / Recalled memory" คือมันกำลังอ่าน/เขียนความจำอยู่</p>
+    <div class="code">
+      <div class="hd"><span class="lbl">คำสั่งจัดการความจำ</span><button class="copy">คัดลอก</button></div>
+<pre><code><span class="cmt"># ดูไฟล์ความจำที่โหลดอยู่ / เปิดแก้ / เปิด-ปิด auto memory</span>
+/memory
+
+<span class="cmt"># ดูว่าตอนนี้ context มีอะไรกินพื้นที่บ้าง</span>
+/context
+
+<span class="cmt"># ย่อบทสนทนาเมื่อ context เริ่มเต็ม (CLAUDE.md ที่ราก project รอด — อ่านใหม่จากดิสก์)</span>
+/compact
+
+<span class="cmt"># ปิด auto memory เฉพาะ session นี้</span>
+CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 claude</code></pre>
+    </div>
+
+    <h3>ก่อนจบ session → เปิด session ใหม่</h3>
+    <p>นี่คือ workflow ที่ทำให้ปิดงานวันนี้แล้วพรุ่งนี้ทำต่อได้เนียน ๆ:</p>
+    <ol class="check">
+      <li><b>สั่งให้ Claude สรุปสถานะก่อนปิด</b><span>เช่น "อัปเดต CLAUDE.md ด้วยสถานะงานตอนนี้ + สิ่งที่ต้องทำต่อ" หรือ "จำไว้ว่าตอนนี้ทำถึงไหน เหลืออะไร" — รูปแบบ progress log ที่ดี: <em>ทำเสร็จอะไร / เหลืออะไร / จะ verify ยังไง</em></span></li>
+      <li><b>เช็กว่าบันทึกถูกต้อง</b><span>เปิด <span class="kbd">/memory</span> ดูว่า auto memory จดอะไรไว้ ทุกไฟล์เป็น markdown แก้/ลบได้เลย — ถ้ามันจดผิด ให้แก้ทันที เพราะข้อมูลผิดจะติดไปทุก session</span></li>
+      <li><b>แยกให้ถูกที่</b><span>กฎ/คำสั่ง/สิ่งที่ต้องจำถาวร → ใส่ <span class="kbd">CLAUDE.md</span> · สิ่งที่เรียนรู้ระหว่างทำ → ปล่อยให้ <span class="kbd">auto memory</span> เก็บ · ของส่วนตัว/secret → <span class="kbd">CLAUDE.local.md</span> (gitignored)</span></li>
+      <li><b>ถ้าจะทำต่อทันทีในเครื่องเดียวกัน</b><span>ใช้ <span class="kbd">/compact</span> เพื่อย่อ context แทนการเริ่มใหม่ — CLAUDE.md ที่รากโปรเจกต์จะถูกอ่านกลับเข้ามาให้เอง</span></li>
+      <li><b>เปิด session ใหม่</b><span>แค่เปิด <span class="kbd">claude</span> ในโฟลเดอร์เดิม — CLAUDE.md + MEMORY.md (200 บรรทัดแรก) จะถูกโหลดอัตโนมัติ ทำงานต่อได้ทันที</span></li>
+    </ol>
+
+    <div class="note tip">
+      <div class="h">มี 2 วิธี "ต่องาน" — เลือกให้ถูก</div>
+      <p><strong>(ก) เปิดใหม่ + memory</strong> (วิธีในข้อ 5 ด้านบน) ได้ context สะอาด เบา เหมาะเริ่มงานย่อยใหม่หรือข้ามวัน · <strong>(ข) ต่อ session เดิมทั้งดุ้น</strong> ด้วย <span class="kbd">claude -c</span> กู้บทสนทนา + ผลลัพธ์ tool เดิมกลับมาเป๊ะ เหมาะทำงานเดิมต่อทันที (แต่กิน token เยอะกว่า) — ดูรายละเอียดในเฟส 5</p>
+    </div>
+
+    <div class="note tip">
+      <div class="h">เคล็ดลับ</div>
+      <p>คำสั่งที่ "พิมพ์เฉพาะในแชต" จะหายหลัง <span class="mono">/compact</span> — ถ้าอยากให้อยู่ถาวร ต้องให้มันลง CLAUDE.md และ Claude Code อ่าน <span class="mono">CLAUDE.md</span> ไม่อ่าน <span class="mono">AGENTS.md</span> ถ้า repo คุณใช้ AGENTS.md อยู่ ให้สร้าง CLAUDE.md ที่ <span class="mono">@AGENTS.md</span> import เข้ามาแทน</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PHASE 5 ============ -->
+<section id="p5">
+  <div class="wrap">
+    <div class="phase-head">
+      <div class="phase-num">05</div>
+      <div>
+        <span class="kicker">Power tips · ใช้งานจริง</span>
+        <h2>เสริม — เทคนิคทำงานให้ลื่นขึ้น</h2>
+      </div>
+    </div>
+    <p>ส่วนนี้ไม่จำเป็นสำหรับการเริ่มต้น แต่ช่วยให้ทำงานเร็วขึ้นและคุมต้นทุน/ความปลอดภัยได้ดีขึ้นมาก</p>
+
+    <h3>5.1 ต่อ session เดิม <span class="mono">(อีกวิธีส่ง context)</span></h3>
+    <p>นอกจาก CLAUDE.md/MEMORY.md ยังต่อ <strong>บทสนทนาเดิมทั้งดุ้น</strong> ได้ด้วย — Claude Code บันทึกทุก session ลงดิสก์อัตโนมัติ การ resume จะกู้ทั้งประวัติข้อความ + ผลลัพธ์ tool (ไฟล์ที่อ่าน, คำสั่งที่รัน) กลับมา ทำต่อได้ตรงจุดที่ค้างเป๊ะ</p>
+    <div class="code">
+      <div class="hd"><span class="lbl">bash · resume</span><button class="copy">คัดลอก</button></div>
+<pre><code><span class="cmt"># ต่อ session ล่าสุดในโฟลเดอร์นี้ (ไม่ต้องเลือก)</span>
+claude --continue          <span class="cmt"># ย่อ: claude -c</span>
+claude -c "เทสต์ผ่านหรือยัง"   <span class="cmt"># ต่อแล้วสั่งงานเลย</span>
+
+<span class="cmt"># เลือก session จากรายการ (picker) หรือใส่ชื่อ/ID</span>
+claude --resume            <span class="cmt"># ย่อ: claude -r</span></code></pre>
+    </div>
+    <p>พิมพ์ <span class="kbd">/resume</span> จากในหน้าต่างที่เปิดอยู่ก็สลับ session ได้ โดยไม่ต้องออก session จะถูกเก็บที่ <span class="mono">~/.claude/projects/</span> ผูกกับโฟลเดอร์/git repo (ต้องรันจากโฟลเดอร์เดิม) และ <strong>ไม่หมดอายุ</strong></p>
+
+    <h3>5.2 Plan Mode <span class="mono">(วางแผนก่อนแตะโค้ด)</span></h3>
+    <p>กด <span class="kbd">Shift</span>+<span class="kbd">Tab</span> เพื่อสลับเข้าโหมด plan — Claude จะ <strong>อ่านไฟล์และเสนอแผน แต่ไม่แก้อะไรจนกว่าจะอนุมัติ</strong> เข้ากับ flow "วางแผนใน claude.ai → ลงมือใน Claude Code" ของคุณพอดี (จะวางแผนใน Claude Code เลยก็ได้) หรือเริ่มด้วย <span class="kbd">claude --permission-mode plan</span></p>
+    <div class="note plain"><strong>Windows:</strong> ถ้า <span class="mono">Shift+Tab</span> ไม่เข้าโหมด plan (มีบั๊กที่รายงานไว้) ให้ใช้คำสั่ง <span class="kbd">/plan</span> หรือพิมพ์บอกตรง ๆ ว่า "วางแผนก่อน อย่าเพิ่งแก้โค้ด"</p></div>
+
+    <h3>5.3 จัดการ context: <span class="mono">/clear</span> vs <span class="mono">/compact</span></h3>
+    <p>การคุม context คือปัจจัยใหญ่สุดที่ทำให้คุณภาพคงเส้นคงวา</p>
+    <div class="code">
+      <div class="hd"><span class="lbl">context</span><button class="copy">คัดลอก</button></div>
+<pre><code><span class="cmt"># เริ่มงานใหม่ → ล้างประวัติทิ้งให้สะอาด (แนะนำใช้บ่อย ๆ ประหยัด token)</span>
+/clear
+
+<span class="cmt"># อยากทำต่อ → ย่อสรุปแต่คงความต่อเนื่อง (ใส่สิ่งที่อยากคงไว้ได้)</span>
+/compact เก็บรายละเอียด error handling กับงานที่เหลือ
+
+<span class="cmt"># ดูว่าอะไรกินพื้นที่ context อยู่ (พอ ~95% จะ auto-compact เอง)</span>
+/context</code></pre>
+    </div>
+
+    <h3>5.4 สร้าง slash command ของตัวเอง</h3>
+    <p>สำหรับงานซ้ำ ๆ สร้างคำสั่งของคุณเองได้ — แค่วางไฟล์ <span class="mono">.md</span> ใน <span class="mono">.claude/commands/</span> (แชร์ทีมผ่าน git) หรือ <span class="mono">~/.claude/commands/</span> (ใช้ได้ทุกโปรเจกต์) ใช้ <span class="mono">$ARGUMENTS</span> หรือ <span class="mono">$1 $2</span> รับ argument</p>
+    <div class="code">
+      <div class="hd"><span class="lbl">bash · custom command</span><button class="copy">คัดลอก</button></div>
+<pre><code><span class="cmt"># สร้างคำสั่ง /review สำหรับงาน .NET</span>
+mkdir -p .claude/commands
+echo "ตรวจไฟล์นี้: หา SQL injection, จุดที่ไม่ validate input,
+ค่า config ที่ hardcode แล้วเสนอวิธีแก้ — $ARGUMENTS" > .claude/commands/review.md
+
+<span class="cmt"># เรียกใช้ในหน้าต่าง Claude Code</span>
+<span class="cmt"># /review Controllers/CartController.cs</span></code></pre>
+    </div>
+    <div class="note plain"><strong>หมายเหตุ:</strong> ปัจจุบัน custom command ถูกรวมร่างกับ <strong>skills</strong> แล้ว — รูปแบบแนะนำใหม่คือ <span class="mono">.claude/skills/&lt;name&gt;/SKILL.md</span> (เรียกด้วย <span class="mono">/name</span> เหมือนกัน แถม Claude เรียกเองได้เมื่อเหมาะ) แต่ <span class="mono">.claude/commands/</span> ยังใช้ได้ปกติ</p></div>
+
+    <h3>5.5 Permissions &amp; ความปลอดภัย</h3>
+    <div class="note warn">
+      <div class="h">⚠ Claude Code เข้าถึงไฟล์ + รันคำสั่งได้ตรง ๆ</div>
+      <p>มีเคสจริงที่ผู้ใช้เสียงานเพราะให้สิทธิ์เครื่องมือมากเกินไปโดยไม่ตรวจ ควรตั้ง allow/deny ให้ดี และระวังคำสั่ง <span class="kbd">--dangerously-skip-permissions</span> (มีจริง แต่เสี่ยง — ใช้เท่าที่จำเป็นหรือใน CI ที่ควบคุมได้)</p>
+    </div>
+    <p>ใช้ <span class="kbd">/permissions</span> จัดการกฎ allow/ask/deny หรือใส่ใน <span class="mono">.claude/settings.json</span> — <strong>pre-approve คำสั่งปลอดภัย</strong> (เช่น build/test) จะได้ไม่ถูกถามทุก 5 นาที และ <strong>deny คำสั่งอันตราย</strong></p>
+    <div class="code">
+      <div class="hd"><span class="lbl">.claude/settings.json</span><button class="copy">คัดลอก</button></div>
+<pre><code>{
+  <span class="pr">"permissions"</span>: {
+    <span class="pr">"allow"</span>: [
+      "Read", "Edit",
+      "Bash(dotnet build:*)",
+      "Bash(dotnet test:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)"
+    ],
+    <span class="pr">"deny"</span>: ["Bash(rm -rf:*)"]
+  }
+}</code></pre>
+    </div>
+
+    <h3>5.6 เลือกโมเดล &amp; ดูค่าใช้จ่าย</h3>
+    <p>สลับโมเดลด้วย <span class="kbd">/model</span> หรือ <span class="kbd">claude --model opus|sonnet|haiku</span> เลือกให้เหมาะกับงานเพื่อคุมต้นทุน:</p>
+    <div class="scroll">
+    <table class="tbl">
+      <thead><tr><th>โมเดล (ใน Claude Code)</th><th>เหมาะกับ</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">Opus 4.8</td><td>เก่งสุด — งานซับซ้อน หลายขั้นตอน reasoning หนัก</td></tr>
+        <tr><td class="mono">Sonnet 4.6</td><td>ตัวหลักประจำวัน เร็ว–คุ้ม เหมาะ ~80% ของงาน</td></tr>
+        <tr><td class="mono">Haiku 4.5</td><td>เร็ว/ถูกที่สุด งานเบา ๆ งานซ้ำ</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>ดู token ที่ใช้ด้วย <span class="kbd">/cost</span> และโควต้าด้วย <span class="kbd">/usage</span></p>
+    <div class="note tip">
+      <div class="h">เรื่องโควต้าที่ควรรู้</div>
+      <p>โควต้าของแพ็กเกจนับเป็น <strong>หน้าต่างหมุนประมาณ 5 ชั่วโมง</strong> และ <strong>แชร์กันระหว่าง Claude.ai กับ Claude Code</strong> — ถ้าเช้าคุยใน Claude.ai เยอะ โควต้า Claude Code ช่วงบ่ายจะลดลงตามสัดส่วน</p>
+    </div>
+
+    <h3>5.7 อื่น ๆ ที่ควรรู้</h3>
+    <div class="cards">
+      <div class="card"><div class="n">@ files</div><h4>ดึงไฟล์เข้า context</h4><p>พิมพ์ <span class="mono">@</span> แล้วตามด้วยพาธ เพื่อใส่เฉพาะไฟล์ที่ต้องการ ไม่ต้องให้ Claude ไล่อ่านทั้งโปรเจกต์</p></div>
+      <div class="card"><div class="n">/hooks</div><h4>Hooks = บังคับจริง</h4><p>รันสคริปต์ตาม lifecycle เช่น <span class="mono">dotnet format</span> หลังแก้ไฟล์ · PreToolUse hook บังคับได้จริง (ต่างจาก CLAUDE.md ที่เป็นแค่คำแนะนำ)</p></div>
+      <div class="card"><div class="n">/agents</div><h4>Subagents</h4><p>มอบงานสำรวจ codebase ให้ subagent (เช่น Explore agent) เพื่อไม่ให้ context หลักรก — ดีตอนถาม "ไปอ่านโค้ดแล้วบอกว่า X ทำงานยังไง"</p></div>
+      <div class="card"><div class="n">/ide · /rc</div><h4>IDE &amp; remote</h4><p><span class="mono">/ide</span> เชื่อม VS Code / JetBrains · มี Desktop app และสั่งงานจากมือถือ/คุม session จากระยะไกลผ่าน <span class="mono">/rc</span> ได้</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ QUICK REF ============ -->
+<section id="ref">
+  <div class="wrap">
+    <div class="phase-head">
+      <div class="phase-num">★</div>
+      <div>
+        <span class="kicker">Cheat sheet</span>
+        <h2>อ้างอิงด่วน</h2>
+      </div>
+    </div>
+
+    <h3>คำสั่ง slash ที่ใช้บ่อย</h3>
+    <div class="scroll">
+    <table class="tbl">
+      <thead><tr><th>คำสั่ง</th><th>ทำอะไร</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">/init</td><td>สร้าง/ปรับปรุง CLAUDE.md จากการสแกนโปรเจกต์</td></tr>
+        <tr><td class="mono">/memory</td><td>ดู/แก้ไฟล์ความจำ + เปิด-ปิด auto memory</td></tr>
+        <tr><td class="mono">/context</td><td>ดูว่าอะไรกินพื้นที่ context อยู่บ้าง</td></tr>
+        <tr><td class="mono">/clear</td><td>ล้างประวัติทิ้ง เริ่มสะอาด (ขึ้นงานใหม่)</td></tr>
+        <tr><td class="mono">/compact</td><td>ย่อบทสนทนาเมื่อ context ใกล้เต็ม</td></tr>
+        <tr><td class="mono">/resume</td><td>สลับไปต่อ session เดิมจากในหน้าต่างที่เปิดอยู่</td></tr>
+        <tr><td class="mono">/plan</td><td>เข้าโหมดวางแผน (อ่านอย่างเดียว ไม่แก้ไฟล์)</td></tr>
+        <tr><td class="mono">/model</td><td>สลับโมเดล (Opus / Sonnet / Haiku)</td></tr>
+        <tr><td class="mono">/cost</td><td>ดู token / ค่าใช้จ่ายที่ใช้ไป</td></tr>
+        <tr><td class="mono">/permissions</td><td>จัดการกฎ allow / ask / deny ของเครื่องมือ</td></tr>
+        <tr><td class="mono">/plugin</td><td>เปิดเบราว์เซอร์ plugin / เพิ่ม marketplace / ติดตั้ง</td></tr>
+        <tr><td class="mono">/reload-plugins</td><td>โหลด plugin ที่เพิ่ง add/install ใหม่โดยไม่ต้องรีสตาร์ต</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3>env vars ที่ควรรู้</h3>
+    <div class="scroll">
+    <table class="tbl">
+      <thead><tr><th>ตัวแปร</th><th>ผล</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">CLAUDE_CODE_NEW_INIT=1</td><td>เปิดโหมด /init แบบ interactive หลายเฟส</td></tr>
+        <tr><td class="mono">CLAUDE_CODE_DISABLE_AUTO_MEMORY=1</td><td>ปิด auto memory สำหรับ session นั้น</td></tr>
+        <tr><td class="mono">DISABLE_AUTOUPDATER=1</td><td>ปิดการอัปเดตเบื้องหลัง (ตั้งใน settings.json &gt; env)</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3>แฟล็กตอนเปิด <span class="mono">claude</span> (terminal)</h3>
+    <div class="scroll">
+    <table class="tbl">
+      <thead><tr><th>คำสั่ง</th><th>ทำอะไร</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">claude</td><td>เปิด session ในโฟลเดอร์ปัจจุบัน</td></tr>
+        <tr><td class="mono">claude -c  /  --continue</td><td>ต่อ session ล่าสุดในโฟลเดอร์นี้</td></tr>
+        <tr><td class="mono">claude -r  /  --resume</td><td>เลือก session จากรายการ (หรือใส่ชื่อ/ID)</td></tr>
+        <tr><td class="mono">claude --model opus|sonnet|haiku</td><td>เลือกโมเดลตอนเปิด</td></tr>
+        <tr><td class="mono">claude --permission-mode plan</td><td>เริ่มในโหมดวางแผน (อ่านอย่างเดียว)</td></tr>
+        <tr><td class="mono">claude -p "..."  /  --print</td><td>รันแบบ non-interactive พิมพ์ผลออก stdout (สำหรับสคริปต์/CI)</td></tr>
+        <tr><td class="mono">claude --add-dir ../shared</td><td>ให้เข้าถึงโฟลเดอร์เพิ่มนอกโปรเจกต์</td></tr>
+        <tr><td class="mono">claude doctor</td><td>วินิจฉัยการติดตั้ง/คอนฟิก</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3>ตำแหน่งไฟล์สำคัญ</h3>
+    <div class="scroll">
+    <table class="tbl">
+      <thead><tr><th>ไฟล์/โฟลเดอร์</th><th>คืออะไร</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">~/.claude/CLAUDE.md</td><td>คำสั่งส่วนตัว ใช้ทุกโปรเจกต์</td></tr>
+        <tr><td class="mono">./CLAUDE.md</td><td>คำสั่งของโปรเจกต์ (commit เข้า git แชร์ทีม)</td></tr>
+        <tr><td class="mono">./CLAUDE.local.md</td><td>ของส่วนตัวในโปรเจกต์ (ใส่ .gitignore)</td></tr>
+        <tr><td class="mono">.claude/rules/*.md</td><td>กฎแยกไฟล์ (จำกัด scope ด้วย paths: ได้)</td></tr>
+        <tr><td class="mono">.claude/commands/*.md</td><td>slash command ของตัวเอง</td></tr>
+        <tr><td class="mono">.claude/settings.json</td><td>permissions / hooks / env ของโปรเจกต์</td></tr>
+        <tr><td class="mono">~/.claude/projects/&lt;p&gt;/memory/MEMORY.md</td><td>Auto memory (Claude เขียนเอง)</td></tr>
+        <tr><td class="mono">~/.claude/projects/</td><td>ไฟล์ session ที่ resume ได้ (.jsonl)</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <h3>ตรวจสอบจากแหล่งทางการ</h3>
+    <p>ทุกคำสั่งและรายละเอียดในคู่มือนี้ยืนยันกับเอกสารทางการของ Anthropic และ repo จริง ณ วันที่จัดทำ:</p>
+    <ul>
+      <li>ติดตั้ง/อัปเดต: <a href="https://code.claude.com/docs/en/setup">code.claude.com/docs/en/setup</a></li>
+      <li>ความจำ (CLAUDE.md / auto memory / /init): <a href="https://code.claude.com/docs/en/memory">code.claude.com/docs/en/memory</a></li>
+      <li>plugin marketplace: <a href="https://code.claude.com/docs/en/discover-plugins">code.claude.com/docs/en/discover-plugins</a></li>
+      <li>session / plan mode / resume: <a href="https://code.claude.com/docs/en/common-workflows">code.claude.com/docs/en/common-workflows</a></li>
+      <li>สกิล Karpathy: <a href="https://github.com/multica-ai/andrej-karpathy-skills">github.com/multica-ai/andrej-karpathy-skills</a> (mirror ของ <a href="https://github.com/forrestchang/andrej-karpathy-skills">forrestchang</a>)</li>
+    </ul>
+    <p class="meta">จัดทำ 29 มิ.ย. 2026 · Claude Code เป็นซอฟต์แวร์ที่อัปเดตบ่อย — คำสั่งบางอย่างอาจเปลี่ยน ตรวจกับเอกสารทางการอีกครั้งเมื่อใช้งานจริง</p>
+  </div>
+</footer>
+
+<script>
+  // copy-to-clipboard
+  document.querySelectorAll('.copy').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var block = btn.closest('.code') || btn.closest('.panel');
+      var pre = block.querySelector('pre code') || block.querySelector('pre');
+      // grab text from the nearest visible pre within the same code container
+      var container = btn.closest('.code');
+      var target = btn.closest('.panel') ? btn.closest('.panel').querySelector('code') : container.querySelector('pre code');
+      if(!target){ target = container.querySelector('code'); }
+      var text = target.innerText;
+      navigator.clipboard.writeText(text).then(function(){
+        var old = btn.textContent;
+        btn.textContent = 'คัดลอกแล้ว ✓';
+        btn.classList.add('ok');
+        setTimeout(function(){ btn.textContent = old; btn.classList.remove('ok'); }, 1600);
+      }).catch(function(){
+        btn.textContent = 'คัดลอกไม่ได้';
+        setTimeout(function(){ btn.textContent = 'คัดลอก'; }, 1600);
+      });
+    });
+  });
+
+  // OS tabs
+  document.querySelectorAll('.tabs').forEach(function(tabbar){
+    var codeBlock = tabbar.closest('.code');
+    tabbar.querySelectorAll('button').forEach(function(tab){
+      tab.addEventListener('click', function(){
+        tabbar.querySelectorAll('button').forEach(function(b){ b.setAttribute('aria-selected','false'); });
+        tab.setAttribute('aria-selected','true');
+        codeBlock.querySelectorAll('.panel').forEach(function(p){ p.hidden = true; });
+        var panel = codeBlock.querySelector('#'+tab.dataset.tab);
+        if(panel) panel.hidden = false;
+      });
+    });
+  });
+</script>
+
+</body>
+</html>
